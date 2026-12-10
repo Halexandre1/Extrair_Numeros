@@ -1,5 +1,10 @@
 # Novidades
 
+## 2.1.0 · 2026-12-10
+- **Imagem lida em destaque**, como no app antigo: o print ou a página do PDF aparece grande logo abaixo da área de colar (clique para ampliar). As miniaturas da fila também abrem a imagem.
+- **Editar o código** em cada cartão: a imagem de origem aparece logo acima do campo para comparar, e a conferência dos dígitos se atualiza enquanto você digita (Enter salva, Esc cancela).
+- **Ver imagem** em cada cartão: mostra de onde aquele código foi lido.
+
 ## 2.0.0 · 2026-12-09
 
 Reformulação completa, com a identidade visual HAlexandre (logotipo e paleta preta, claro e escuro).

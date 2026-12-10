@@ -8,7 +8,7 @@
 
 [**Abrir o aplicativo**](https://halexandre1.github.io/Extrair_Numeros/) · [O que ele lê](#o-que-ele-lê) · [Como funciona](#como-funciona) · [Novidades](CHANGELOG.md)
 
-![Versão](https://img.shields.io/badge/versão-2.0.0-0a0a0a) ![Leitura local](https://img.shields.io/badge/leitura-no%20navegador-10b981) ![PWA](https://img.shields.io/badge/PWA-instalável-0ea5e9)
+![Versão](https://img.shields.io/badge/versão-2.1.0-0a0a0a) ![Leitura local](https://img.shields.io/badge/leitura-no%20navegador-10b981) ![PWA](https://img.shields.io/badge/PWA-instalável-0ea5e9)
 
 <img src="docs/tela-inicial.png" alt="Tela inicial do Extrator e Editor PRO" width="860">
 
@@ -33,7 +33,7 @@
    - **texto do PDF**, que é exato e instantâneo;
    - **código de barras ou QR Code** da imagem;
    - **leitura óptica (OCR)** dos números, se ainda não tiver encontrado nada.
-3. Cada código vira um cartão com os dados e botões de **copiar sem pontuação**, o formato aceito pelos bancos e sites oficiais.
+3. Cada código vira um cartão com os dados e botões de **copiar sem pontuação**, o formato aceito pelos bancos e sites oficiais. A imagem lida aparece em destaque, e o botão **Editar** do cartão mostra a imagem de origem acima do campo: você corrige um dígito e vê na hora se o código passou a conferir.
 4. Depois você pode **copiar os selecionados** (um por linha) ou **baixar um CSV** para o Excel. Quando há mais de um valor, o app mostra o **total**.
 
 Se uma foto não for lida, use o botão de **girar** na miniatura e ajuste o ângulo. O app também tenta sozinho com a imagem deitada.

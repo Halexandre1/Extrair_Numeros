@@ -11,7 +11,7 @@
 (() => {
     'use strict';
 
-    const APP_VERSION = '2.0.0';
+    const APP_VERSION = '2.1.0';
     const HISTORY_KEY = 'ocrHistory';
     const ZXING_URLS = [
         'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js',
@@ -30,7 +30,7 @@
     const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const icon = (n) => `<svg class="ic"><use href="#i-${n}"/></svg>`;
     // Ícones usados dinamicamente (lidos por tools/build-icons.py):
-    // #i-copy #i-trash-can #i-rotate #i-circle-check #i-triangle-exclamation #i-circle-info #i-spinner #i-image
+    // #i-copy #i-pen-to-square #i-xmark #i-magnifying-glass-plus #i-trash-can #i-rotate #i-circle-check #i-triangle-exclamation #i-circle-info #i-spinner #i-image
     // #i-file-pdf #i-arrow-up-right-from-square #i-building #i-barcode #i-file-invoice #i-qrcode #i-id-card #i-hashtag
     const money = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     const dateBR = (d) => d.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
@@ -38,7 +38,7 @@
     // ------------------------------------------------------------------
     // Estado
     // ------------------------------------------------------------------
-    const S = { items: [], seq: 0 };
+    const S = { items: [], seq: 0, editing: null, showImg: new Set() };
 
     // ------------------------------------------------------------------
     // Avisos e área de transferência
@@ -222,7 +222,12 @@
                 st.innerHTML = `${ic} <span></span>`;
                 st.querySelector('span').textContent = text;
             },
-            thumb(url) { el.querySelector('.qthumb').style.backgroundImage = `url("${url}")`; el.querySelector('.qthumb').innerHTML = ''; },
+            thumb(url) {
+                const t = el.querySelector('.qthumb');
+                t.style.backgroundImage = `url("${url}")`; t.innerHTML = '';
+                t.title = 'Ver imagem grande';
+                t.onclick = () => showPreview(this.previewUrl || this.url || url, file.name || 'Imagem colada');
+            },
         };
     }
 
@@ -247,7 +252,8 @@
             q.set('Tentando com a imagem girada…', 'busy');
             result = await readCanvas(prepareCanvas(img, 90), q);
         }
-        finish(q, result, file.name || 'Imagem colada', () => openRotate(file, q, img));
+        showPreview(url, file.name || 'Imagem colada');
+        finish(q, result, file.name || 'Imagem colada', () => openRotate(file, q, img), () => url);
     }
 
     async function processPdf(file, q) {
@@ -261,6 +267,7 @@
             throw new Error(e && e.name === 'PasswordException' ? 'PDF protegido por senha' : 'PDF inválido');
         }
         const codes = [];
+        const pageImg = new Map();
         let how = 'texto do PDF';
         const pages = Math.min(doc.numPages, 30);
         for (let i = 1; i <= pages; i++) {
@@ -290,15 +297,24 @@
                     if (bar) { found = /^000201/.test(bar) ? [bar] : findInText(bar); how = 'código de barras do PDF'; }
                 }
             }
+            if (found.length) {
+                const vp = page.getViewport({ scale: 1.5 });
+                const c = document.createElement('canvas');
+                c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+                await page.render({ canvas: c, canvasContext: c.getContext('2d'), viewport: vp }).promise;
+                const url = c.toDataURL('image/jpeg', 0.85);
+                found.forEach(f => { if (!pageImg.has(f)) pageImg.set(f, { url, page: i }); });
+                if (!q.previewUrl) { q.previewUrl = url; showPreview(url, `${file.name} · página ${i}`); }
+            }
             found.forEach(f => { if (!codes.includes(f)) codes.push(f); });
             page.cleanup();
         }
         try { doc.loadingTask.destroy(); } catch (e) { /* ignora */ }
-        finish(q, { codes, how }, file.name);
+        finish(q, { codes, how }, file.name, null, (code) => pageImg.get(code)?.url);
     }
 
-    function finish(q, result, srcName, onRotate) {
-        const added = addCodes(result.codes, srcName);
+    function finish(q, result, srcName, onRotate, imgFor) {
+        const added = addCodes(result.codes, srcName, { imgFor });
         const structured = result.codes.map(analyze).filter(a => a.kind !== 'other').length;
         if (!result.codes.length) {
             q.set('Nada encontrado', 'warn');
@@ -314,6 +330,17 @@
             b.onclick = onRotate;
             q.el.appendChild(b);
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Imagem em destaque (para comparar com os números lidos)
+    // ------------------------------------------------------------------
+    function showPreview(url, caption) {
+        if (!url) return;
+        $('previewImg').src = url;
+        $('previewCaption').textContent = caption || '';
+        $('preview').hidden = false;
+        $('preview').classList.remove('zoom');
     }
 
     // ------------------------------------------------------------------
@@ -339,14 +366,14 @@
     // ------------------------------------------------------------------
     // Lista de códigos
     // ------------------------------------------------------------------
-    function addCodes(list, src, { manual = false } = {}) {
+    function addCodes(list, src, { manual = false, imgFor = null } = {}) {
         let added = 0;
         for (const raw of list) {
             const a = analyze(raw);
             if (!a.raw) continue;
             // Linha digitável e código de barras do mesmo boleto contam como um só
             if (S.items.some(it => primary(it) === primary(a))) continue;
-            S.items.push(Object.assign(a, { id: ++S.seq, src, selected: true, manual }));
+            S.items.push(Object.assign(a, { id: ++S.seq, src, selected: true, manual, img: imgFor ? imgFor(raw) : null }));
             added++;
         }
         if (added) { render(); saveHistory(); }
@@ -445,6 +472,43 @@
         }
     }
 
+    function editRow(it) {
+        const value = it.kind === 'boleto' || it.kind === 'convenio' ? Fmt.line(it.line)
+            : it.kind === 'chave' ? Fmt.key(it.raw) : it.kind === 'cnpj' ? Fmt.cnpj(it.raw) : it.kind === 'cpf' ? Fmt.cpf(it.raw) : it.raw;
+        return `<div class="edit-box">
+            ${it.img ? `<img class="card-img" src="${esc(it.img)}" alt="Imagem de origem">` : ''}
+            <p class="code-label">Corrija os números comparando com a imagem</p>
+            <input type="text" class="edit-input" data-edit="${it.id}" value="${esc(value)}" spellcheck="false" autocomplete="off" aria-label="Editar código">
+            <p class="edit-live" id="live-${it.id}"></p>
+            <div class="edit-actions">
+                <button type="button" class="btn btn-primary btn-sm" data-save="${it.id}">${icon('circle-check')} Salvar</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-cancel="${it.id}">Cancelar</button>
+                <span class="muted small">Enter salva · Esc cancela</span>
+            </div>
+        </div>`;
+    }
+
+    function liveCheck(input) {
+        const a = analyze(input.value);
+        const n = a.kind === 'pix' ? '' : `${digits(input.value).length} dígitos · `;
+        const ok = a.valid === true ? '<b class="due-ok">dígitos conferem</b>' : a.valid === false ? `<b class="due-bad">dígito não confere${a.problems && a.problems.length ? ' (' + esc(a.problems.join(', ')) + ')' : ''}</b>` : '<b class="due-warn">não reconhecido</b>';
+        $('live-' + input.dataset.edit).innerHTML = `${n}${esc(a.label)} · ${ok}${a.value ? ' · ' + money(a.value) : ''}`;
+    }
+
+    function saveEdit(id) {
+        const input = document.querySelector(`[data-edit="${id}"]`);
+        const idx = S.items.findIndex(i => i.id === id);
+        if (!input || idx < 0) return;
+        const a = analyze(input.value);
+        const old = S.items[idx];
+        S.editing = null;
+        if (!a.raw) { S.items.splice(idx, 1); render(); return; }
+        S.items[idx] = Object.assign(a, { id: old.id, src: old.src, selected: old.selected, manual: old.manual, img: old.img, edited: true });
+        render();
+        saveHistory();
+        toast(a.valid === false ? 'Salvo, mas o dígito ainda não confere' : 'Código atualizado', a.valid === false ? 'warn' : 'ok');
+    }
+
     const KIND_ICON = { boleto: 'barcode', convenio: 'barcode', chave: 'file-invoice', pix: 'qrcode', cnpj: 'building', cpf: 'id-card', other: 'hashtag' };
 
     function render() {
@@ -458,12 +522,18 @@
                     <span class="card-num">${i + 1}</span>
                     <span class="card-type">${icon(KIND_ICON[it.kind] || 'hashtag')} ${esc(it.label)}</span>
                     ${validBadge(it)}
-                    <span class="card-src">${esc(it.src || '')}</span>
-                    <span class="card-tools"><button type="button" class="icon-sm danger" data-remove="${it.id}" title="Remover" aria-label="Remover">${icon('trash-can')}</button></span>
+                    <span class="card-src">${esc(it.src || '')}${it.edited ? ' · editado' : ''}</span>
+                    <span class="card-tools">
+                        ${it.img ? `<button type="button" class="icon-sm${S.showImg.has(it.id) ? ' on' : ''}" data-img="${it.id}" title="Ver a imagem de onde foi lido" aria-label="Ver imagem">${icon('image')}</button>` : ''}
+                        <button type="button" class="icon-sm${S.editing === it.id ? ' on' : ''}" data-editbtn="${it.id}" title="Editar o código" aria-label="Editar">${icon('pen-to-square')}</button>
+                        <button type="button" class="icon-sm danger" data-remove="${it.id}" title="Remover" aria-label="Remover">${icon('trash-can')}</button>
+                    </span>
                 </div>
-                ${cardBody(it)}
+                ${S.editing === it.id ? editRow(it) : (S.showImg.has(it.id) && it.img ? `<img class="card-img" src="${esc(it.img)}" alt="Imagem de origem">` : '') + cardBody(it)}
             </article>`).join('');
         updateBar();
+        const ed = document.querySelector('.edit-input');
+        if (ed) { ed.focus(); ed.setSelectionRange(ed.value.length, ed.value.length); liveCheck(ed); }
     }
 
     function updateBar() {
@@ -588,12 +658,29 @@
                 if (btn) { btn.classList.add('done'); setTimeout(() => btn.classList.remove('done'), 1200); }
                 return;
             }
+            const eb = e.target.closest('[data-editbtn]');
+            if (eb) { const id = Number(eb.dataset.editbtn); S.editing = S.editing === id ? null : id; render(); return; }
+            const sv = e.target.closest('[data-save]');
+            if (sv) { saveEdit(Number(sv.dataset.save)); return; }
+            if (e.target.closest('[data-cancel]')) { S.editing = null; render(); return; }
+            const im = e.target.closest('[data-img]');
+            if (im) { const id = Number(im.dataset.img); S.showImg.has(id) ? S.showImg.delete(id) : S.showImg.add(id); render(); return; }
+            const ci = e.target.closest('.card-img');
+            if (ci) { ci.classList.toggle('zoom'); return; }
             const rm = e.target.closest('[data-remove]');
             if (rm) {
                 S.items = S.items.filter(i => i.id !== Number(rm.dataset.remove));
                 render();
             }
         });
+        $('cards').addEventListener('input', (e) => { if (e.target.classList.contains('edit-input')) liveCheck(e.target); });
+        $('cards').addEventListener('keydown', (e) => {
+            if (!e.target.classList.contains('edit-input')) return;
+            if (e.key === 'Enter') { e.preventDefault(); saveEdit(Number(e.target.dataset.edit)); }
+            if (e.key === 'Escape') { e.preventDefault(); S.editing = null; render(); }
+        });
+        $('previewClose').addEventListener('click', () => { $('preview').hidden = true; });
+        $('previewImg').addEventListener('click', () => $('preview').classList.toggle('zoom'));
         $('cards').addEventListener('change', (e) => {
             if (!e.target.classList.contains('card-check')) return;
             const it = S.items.find(i => i.id === Number(e.target.dataset.id));
@@ -606,7 +693,7 @@
         });
         $('exportCsv').addEventListener('click', exportCsv);
         $('clearAll').addEventListener('click', () => {
-            S.items = []; $('queue').innerHTML = ''; $('queue').hidden = true; $('rawText').value = '';
+            S.items = []; $('queue').innerHTML = ''; $('queue').hidden = true; $('rawText').value = ''; $('preview').hidden = true; S.editing = null; S.showImg.clear();
             status(''); render();
         });
 

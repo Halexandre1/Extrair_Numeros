@@ -1,8 +1,8 @@
 /* Service worker do Extrator: guarda apenas os arquivos do próprio app
    para que ele abra rápido e funcione mesmo com a internet instável.
    Imagens, PDFs e códigos lidos NUNCA são guardados aqui. */
-const VERSION = 'extrator-v2.0.0';
-const CORE = ['./', 'index.html', 'manifest.webmanifest', 'assets/css/app.css?v=2.0.0', 'assets/js/codes.js?v=2.0.0', 'assets/js/app.js?v=2.0.0', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js',
+const VERSION = 'extrator-v2.1.0';
+const CORE = ['./', 'index.html', 'manifest.webmanifest', 'assets/css/app.css?v=2.1.0', 'assets/js/codes.js?v=2.1.0', 'assets/js/app.js?v=2.1.0', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js',
     'assets/img/logo-marca.png', 'assets/img/favicon-64.png', 'assets/img/icon-192.png'];
 
 self.addEventListener('install', (e) => {
