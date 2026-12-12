@@ -11,7 +11,7 @@
 (() => {
     'use strict';
 
-    const APP_VERSION = '2.1.0';
+    const APP_VERSION = '2.1.1';
     const HISTORY_KEY = 'ocrHistory';
     const ZXING_URLS = [
         'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js',
