@@ -1,5 +1,9 @@
 # Novidades
 
+## 2.2.0 · 2026-12-25
+- **Segurança:** o leitor de código de barras e o OCR agora fazem parte do próprio app. Nenhum código é baixado de outros sites.
+- O navegador passa a bloquear qualquer código ou envio de dados para fora do endereço do app.
+
 ## 2.1.1 · 2026-12-12
 - Link para o LinkedIn do autor no rodapé.
 

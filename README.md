@@ -48,7 +48,7 @@ Se uma foto não for lida, use o botão de **girar** na miniatura e ajuste o ân
 ## Privacidade
 
 - Imagens, PDFs e textos são lidos **no seu navegador** e não são enviados a nenhum servidor.
-- O leitor de PDF (PDF.js) está incluído no projeto. O leitor de código de barras (ZXing) e o OCR (Tesseract) são baixados **só na primeira vez em que você lê uma imagem**. Eles processam a imagem no próprio computador.
+- Os leitores de PDF (PDF.js), de código de barras (ZXing) e de números em foto (Tesseract) estão **incluídos no projeto**, em versões fixas. Nenhum código é baixado de outros sites, e o navegador bloqueia qualquer envio de dados para fora.
 - O histórico fica apenas no seu navegador (`localStorage`).
 
 ## Regras usadas

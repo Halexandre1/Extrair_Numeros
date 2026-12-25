@@ -4,21 +4,18 @@
    Fontes de leitura, da mais exata para a menos exata:
      1. Texto colado ou digitado
      2. Texto embutido em PDFs (PDF.js, incluído no projeto)
-     3. Código de barras / QR Code em imagens (ZXing, carregado sob demanda)
-     4. OCR em imagens e PDFs escaneados (Tesseract, carregado sob demanda)
+     3. Código de barras / QR Code em imagens (ZXing, incluído no projeto)
+     4. OCR em imagens e PDFs escaneados (Tesseract, incluído no projeto)
    Toda a leitura acontece no navegador.
    ===================================================================== */
 (() => {
     'use strict';
 
-    const APP_VERSION = '2.1.1';
+    const APP_VERSION = '2.2.0';
     const HISTORY_KEY = 'ocrHistory';
-    const ZXING_URLS = [
-        'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js',
-        'https://cdn.jsdelivr.net/npm/@zxing/library@latest/umd/index.min.js',
-        'https://cdn.jsdelivr.net/npm/@zxing/library@latest/umd/zxing.min.js',
-    ];
-    const TESSERACT_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@4.0.2/dist/tesseract.min.js';
+    // Tudo vem do próprio app: nenhum código é baixado de outros sites.
+    const ZXING_URL = 'vendor/zxing/zxing.min.js';
+    const TESS_BASE = new URL('vendor/tesseract/', location.href).href;
     const LINKS = {
         cnpj: (c) => `https://halexandre1.github.io/ConsultaCNPJ/?cnpj=${encodeURIComponent(c)}`,
         simples: 'https://consopt.www8.receita.fazenda.gov.br/consultaoptantes',
@@ -86,10 +83,7 @@
     function ensureZXing() {
         if (!zxingReady) {
             zxingReady = (async () => {
-                for (const url of ZXING_URLS) {
-                    if (window.ZXing) break;
-                    try { await loadScript(url); } catch (e) { /* tenta o próximo endereço */ }
-                }
+                if (!window.ZXing) await loadScript(ZXING_URL);
                 if (!window.ZXing) throw new Error('Leitor de código de barras indisponível (sem internet?)');
                 return window.ZXing;
             })();
@@ -97,13 +91,24 @@
         }
         return zxingReady;
     }
+    /** Processadores mais novos (SIMD) usam a versão rápida do leitor. */
+    function temSimd() {
+        try {
+            return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]));
+        } catch (e) { return false; }
+    }
     let tessReady = null;
     let ocrProgress = null;
     function ensureOcr() {
         if (!tessReady) {
             tessReady = (async () => {
-                if (!window.Tesseract) await loadScript(TESSERACT_URL);
+                if (location.protocol === 'file:') throw new Error('Para ler fotos, abra o app pelo endereço na internet.');
+                if (!window.Tesseract) await loadScript('vendor/tesseract/tesseract.min.js');
                 const worker = await window.Tesseract.createWorker({
+                    workerPath: TESS_BASE + 'worker.min.js',
+                    corePath: TESS_BASE + (temSimd() ? 'tesseract-core-simd.wasm.js' : 'tesseract-core.wasm.js'),
+                    langPath: TESS_BASE + 'por',
+                    workerBlobURL: false,
                     logger: (m) => { if (ocrProgress) ocrProgress(m); },
                 });
                 await worker.loadLanguage('por');
